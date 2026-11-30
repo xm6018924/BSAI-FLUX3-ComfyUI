@@ -281,10 +281,50 @@ class BSAI_FLUX3_PromptEnhancer:
     FUNCTION = "execute"
     CATEGORY = "BSAI/FLUX3"
 
+    # Widget values written by older builds; mapped before validation.
+    _LEGACY_WIDGET_VALUES = {
+        "（无）": "(none)",
+        "（自动 — 第一个可用模型）": "(Auto — first model found)",
+        "（自动—第一个可用模型）": "(Auto — first model found)",
+    }
+
+    @classmethod
+    def _option_lists(cls):
+        """Pull the option list of every combo input straight from INPUT_TYPES."""
+        out = {}
+        types = cls.INPUT_TYPES()
+        for section in ("required", "optional"):
+            for name, spec in (types.get(section) or {}).items():
+                if isinstance(spec, tuple) and isinstance(spec[0], list):
+                    out[name] = spec[0]
+        return out
+
     @classmethod
     def VALIDATE_INPUTS(cls, ninfer_model=None, nemotron_model=None, strata_quant=None, **kwargs):
-        """Saved workflows carry the old Chinese widget values; accept them and let
-        execute() map them onto the current English ones."""
+        """Validate the three backend pickers against their current option lists.
+
+        The lists come from INPUT_TYPES (the models actually installed), so a stale or
+        caller-supplied value is rejected instead of being passed to the launcher; the
+        Chinese widget values of older builds are mapped onto the current English ones
+        first, so saved workflows keep working."""
+        lists = cls._option_lists()
+        errors = []
+        for name, value in (("ninfer_model", ninfer_model),
+                            ("nemotron_model", nemotron_model),
+                            ("strata_quant", strata_quant)):
+            if value is None:
+                continue
+            text = str(value).strip()
+            text = cls._LEGACY_WIDGET_VALUES.get(text, text)
+            allowed = lists.get(name)
+            if allowed is None:
+                continue
+            if name in ("ninfer_model", "nemotron_model") and text == "（无）":
+                text = "(none)"
+            if text not in allowed:
+                errors.append(f"{name}: {value!r} is not one of the installed options")
+        if errors:
+            return errors
         return True
 
     def execute(self, raw_prompt, target_model="flux3_klein", engine="ninfer",
