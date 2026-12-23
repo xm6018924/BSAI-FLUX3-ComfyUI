@@ -13,3 +13,10 @@ __pycache__/
 
 # ninfer engine binaries (ported from AIManzi; too large for git, not redistributable)
 engine/
+
+# BSAI: 本地备份/临时缓存（不入库）
+*.bak
+*.bak_*
+*.bak-*
+*.bak.*
+

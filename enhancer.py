@@ -57,6 +57,35 @@ def list_strata_quant_options():
     except Exception:
         return ["Auto (auto)"]
 
+
+def _load_strata_manager_mod():
+    """Load strata_manager module once via importlib."""
+    try:
+        import importlib.util as _ilu
+        _p = os.path.join(_HERE, "..", "BSAI-LLM-Strata", "strata_manager.py")
+        if not os.path.exists(_p):
+            return None
+        _spec = _ilu.spec_from_file_location("bsai_strata_manager", _p)
+        _m = _ilu.module_from_spec(_spec)
+        _spec.loader.exec_module(_m)
+        return _m
+    except Exception:
+        return None
+
+
+def release_llm_engines():
+    """推理结束后卸载所有本地 HTTP LLM 引擎并清缓存。
+
+    委托 strata_manager.stop_all_running_engines：停进程树 + 端口孤儿兜底 +
+    gc / CUDA 缓存回收；异常不抛，避免影响节点返回。
+    """
+    try:
+        _m = _load_strata_manager_mod()
+        if _m is not None and hasattr(_m, "stop_all_running_engines"):
+            _m.stop_all_running_engines(release_cache=True)
+    except Exception as e:
+        print(f"[BSAI-FLUX3-Enhancer] release_llm_engines failed: {type(e).__name__}: {e}")
+
 # ---------------------------------------------------------------------------
 # Model recipes
 # ---------------------------------------------------------------------------
@@ -451,4 +480,6 @@ class BSAI_FLUX3_PromptEnhancer:
             neg = hint
 
         print(f"[BSAI-FLUX3-Enhancer] engine={engine_used} model={target_model} lang={language}")
+        # LLM 输出已拿到，退出前卸载本地 LLM 引擎，释放显存/内存再交给出图。
+        release_llm_engines()
         return (pos, neg)
