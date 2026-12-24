@@ -8,8 +8,18 @@
 import os
 import sys
 
-ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))  # 发行版根目录
-MODELS = os.path.join(ROOT, "ComfyUI", "models")
+def _resolve_models_dir() -> str:
+    """从插件实际位置向上定位 ComfyUI/models（不写死盘符或版本目录）。"""
+    here = os.path.dirname(os.path.abspath(__file__))
+    for up in (here, os.path.dirname(here), os.path.dirname(os.path.dirname(here))):
+        if os.path.basename(up) == "custom_nodes":
+            return os.path.join(os.path.dirname(up), "models")
+    # 独立发行版布局：插件旁有 ComfyUI/models
+    root = os.path.dirname(os.path.dirname(here))
+    return os.path.join(root, "ComfyUI", "models")
+
+
+MODELS = _resolve_models_dir()
 
 # (相对路径, 最低体积MB, 说明)
 REQUIRED = [
